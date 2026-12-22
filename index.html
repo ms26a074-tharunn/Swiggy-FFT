@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DietRight · Swiggy Food for Thought</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          swiggy: {
+            orange: "#FC8019",
+            deep: "#1A1A1A",
+            cream: "#FFF7EC",
+            green: "#2ECC71",
+            red: "#E53935",
+          },
+        },
+      },
+    },
+  };
+</script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  @keyframes slideUp { from { transform: translateY(100%); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
+  .animate-slide-up { animation: slideUp .25s ease-out; }
+</style>
+</head>
+<body class="bg-neutral-100 min-h-screen">
+
+<div class="max-w-md mx-auto min-h-screen bg-white shadow-2xl flex flex-col relative overflow-hidden">
+
+  <!-- Top bar -->
+  <header class="bg-gradient-to-r from-swiggy-orange to-orange-500 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-full bg-white text-swiggy-orange font-black flex items-center justify-center text-sm">DR</div>
+      <div>
+        <div class="font-bold leading-tight text-sm">DietRight</div>
+        <div class="text-[10px] opacity-90">Meals · Targets · Late-Night</div>
+      </div>
+    </div>
+    <div id="headerDropBadge" class="text-[10px] bg-white/20 px-2.5 py-1 rounded-full font-medium">08:30 PM (±5m)</div>
+  </header>
+
+  <!-- Top-level tabs -->
+  <nav class="flex border-b border-neutral-200 bg-white sticky top-[52px] z-20">
+    <button class="flex-1 py-2.5 text-xs font-medium text-neutral-400">Home</button>
+    <button class="flex-1 py-2.5 text-xs font-medium text-neutral-400">Food</button>
+    <button class="flex-1 py-2.5 text-xs font-medium text-neutral-400">Instamart</button>
+    <button class="flex-1 py-2.5 text-xs font-bold text-swiggy-orange border-b-2 border-swiggy-orange relative">
+      DietRight
+      <span class="absolute -top-0.5 right-1 text-[8px] bg-swiggy-orange text-white px-1 rounded-full">Beta</span>
+    </button>
+  </nav>
+
+  <!-- Sub-nav (2 tabs: Hub Drops moved into Checkout) -->
+  <nav class="flex bg-swiggy-cream border-b border-orange-100 text-[11px] font-medium sticky top-[92px] z-10" id="subnav">
+    <button data-tab="today" class="flex-1 px-3 py-2 whitespace-nowrap text-swiggy-orange border-b-2 border-swiggy-orange font-bold">Today & Plan</button>
+    <button data-tab="guilt" class="flex-1 px-3 py-2 whitespace-nowrap text-neutral-500">Guilt-Free Pleasures</button>
+  </nav>
+
+  <!-- Content -->
+  <main id="content" class="flex-1 overflow-y-auto pb-28"></main>
+
+  <!-- Bottom bar -->
+  <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-neutral-200 px-4 py-2.5 flex items-center gap-3 z-30">
+    <div class="flex-1">
+      <div class="text-[10px] text-neutral-500">Today's spend</div>
+      <div class="text-sm font-bold" id="bottomSpend">₹0 <span class="text-neutral-400 font-normal text-[10px]">/ ₹0</span></div>
+    </div>
+    <button id="openCartBtn" class="bg-swiggy-orange text-white px-4 py-2 rounded-full text-sm font-bold flex items-center gap-1.5 shadow-md hover:bg-orange-600">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3h2l2.4 12.3a2 2 0 0 0 2 1.7h7.7a2 2 0 0 0 2-1.6L21 7H6"/><circle cx="10" cy="20" r="1.5" fill="currentColor"/><circle cx="18" cy="20" r="1.5" fill="currentColor"/></svg>
+      Checkout <span id="cartCount" class="bg-white text-swiggy-orange text-[10px] font-black px-1.5 rounded-full">0</span>
+    </button>
+  </footer>
+</div>
+
+<!-- Checkout / Cart Sheet (Hub + Manual Time live here) -->
+<div id="cartSheet" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/50" data-close="cart"></div>
+  <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-2xl max-h-[88vh] flex flex-col animate-slide-up">
+    <div class="p-4 border-b border-neutral-100 flex items-center justify-between">
+      <div>
+        <div class="font-bold">Checkout & Hub Scheduling</div>
+        <div class="text-[10px] text-neutral-400">Adjust items, choose hub & manual delivery time</div>
+      </div>
+      <button data-close="cart" class="text-neutral-400 text-xl leading-none">×</button>
+    </div>
+    <div id="cartBody" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+  </div>
+</div>
+
+<!-- Profile Modal -->
+<div id="profileModal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-black/60" data-close="profile"></div>
+  <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto pointer-events-auto">
+      <div class="p-4 border-b border-neutral-100 flex items-center justify-between">
+        <div>
+          <div class="font-bold text-lg" id="pmTitle">Create User Profile</div>
+          <div class="text-xs text-neutral-500 mt-0.5">Each profile keeps its own targets, diet, hub, time & cart</div>
+        </div>
+        <button data-close="profile" class="text-neutral-400 text-xl leading-none">×</button>
+      </div>
+      <div class="p-4 space-y-3" id="pmBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ACTIVITY_MULT = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725 };
+const PROTEIN_PER_KG = { fat_loss: 1.8, maintenance: 1.6, recomp: 2.0, lean_bulk: 2.0 };
+const FAT_PCT = { fat_loss: 0.25, maintenance: 0.28, recomp: 0.28, lean_bulk: 0.25 };
+const SAFE_PACE_MIN = -0.75, SAFE_PACE_MAX = 0.5;
+const DEFAULT_FLOOR = { male: 1500, female: 1200 };
+const DIET_LABELS = { veg: "Veg", egg: "Egg", jain: "Jain", non_veg: "Non-Veg" };
+
+function clampPace(p) { return Math.min(SAFE_PACE_MAX, Math.max(SAFE_PACE_MIN, p)); }
+function uid() { return "u_" + Math.random().toString(36).slice(2, 8); }
+
+function computeTargets(input) {
+  const base = 10 * input.weightKg + 6.25 * input.heightCm - 5 * input.age;
+  const bmr = input.sex === "male" ? base + 5 : base - 161;
+  const tdee = bmr * ACTIVITY_MULT[input.activityLevel];
+  const pace = clampPace(input.paceKgPerWeek);
+  const rawCalories = tdee + (pace * 7700) / 7;
+  const floor = DEFAULT_FLOOR[input.sex];
+  const clamped = rawCalories < floor;
+  const calories = Math.max(floor, rawCalories);
+
+  const proteinG = Math.round(PROTEIN_PER_KG[input.goal] * input.weightKg);
+  const fatG = Math.round((calories * FAT_PCT[input.goal]) / 9);
+  const carbsG = Math.round(Math.max(0, calories - proteinG * 4 - fatG * 9) / 4);
+  const fiberG = Math.round((calories / 1000) * 14);
+  const dailySugarCapG = input.goal === "fat_loss" ? 25 : 30;
+
+  return {
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    calories: Math.round(calories),
+    clamped,
+    clampMessage: clamped ? `Target raised to safe floor of ${floor} kcal.` : null,
+    proteinG, fatG, carbsG, fiberG, dailySugarCapG,
+  };
+}
+
+function isItemCompatible(item, dietPref) {
+  return Array.isArray(item.dietTags) && item.dietTags.includes(dietPref);
+}
+
+function fitScore(item, targets, dailyBudgetInr) {
+  const proteinTarget = Math.max(15, targets.proteinG / 3);
+  const proteinPts = Math.min(40, (item.proteinG / proteinTarget) * 40);
+  const sugarPts = item.addedSugarG <= targets.dailySugarCapG ? 25 : Math.max(0, 25 - (item.addedSugarG - targets.dailySugarCapG) * 5);
+  const fiberPts = Math.min(15, (item.fiberG / 8) * 15);
+  const perMealBudget = dailyBudgetInr / 3;
+  const budgetPts = item.priceInr <= perMealBudget ? 20 : Math.max(0, 20 - ((item.priceInr - perMealBudget) / perMealBudget) * 20);
+  const score = Math.round(Math.min(100, Math.max(0, proteinPts + sugarPts + fiberPts + budgetPts)));
+  return { score, reason: `${item.proteinG}g P · ${item.addedSugarG <= targets.dailySugarCapG ? "Under sugar cap" : item.addedSugarG + "g sugar"} · ₹${item.priceInr}` };
+}
+
+const CATALOG = [
+  { id:"b1", name:"Moong Chilla + Curd Bowl", partnerName:"Balanced Kitchen", slot:"breakfast", dietTags:["veg","jain"], priceInr:149, bundlePriceInr:129, calories:380, proteinG:22, carbsG:42, fatG:12, fiberG:8, addedSugarG:2 },
+  { id:"b2", name:"Egg White Bhurji + Multigrain Toast", partnerName:"Protein House", slot:"breakfast", dietTags:["egg","non_veg"], priceInr:169, bundlePriceInr:149, calories:410, proteinG:28, carbsG:38, fatG:12, fiberG:6, addedSugarG:3 },
+  { id:"b3", name:"Idli Sambar + Paneer Side", partnerName:"South Express", slot:"breakfast", dietTags:["veg"], priceInr:139, bundlePriceInr:119, calories:360, proteinG:18, carbsG:48, fatG:10, fiberG:7, addedSugarG:4 },
+  { id:"b4", name:"Oats Upma + Whey Shake", partnerName:"Fit Fuel", slot:"breakfast", dietTags:["veg"], priceInr:189, bundlePriceInr:165, calories:420, proteinG:30, carbsG:45, fatG:10, fiberG:9, addedSugarG:5 },
+  { id:"l1", name:"Dal Tadka + 2 Phulkas + Grilled Chicken", partnerName:"Home Bowl Co", slot:"lunch", dietTags:["non_veg"], priceInr:239, bundlePriceInr:209, calories:560, proteinG:40, carbsG:58, fatG:16, fiberG:10, addedSugarG:4 },
+  { id:"l2", name:"Rajma Katori + Brown Rice", partnerName:"Home Bowl Co", slot:"lunch", dietTags:["veg","jain"], priceInr:189, bundlePriceInr:165, calories:520, proteinG:22, carbsG:78, fatG:9, fiberG:14, addedSugarG:3 },
+  { id:"l3", name:"Tofu Stir-Fry Bowl", partnerName:"Wok This Way", slot:"lunch", dietTags:["veg"], priceInr:229, bundlePriceInr:199, calories:480, proteinG:32, carbsG:44, fatG:16, fiberG:9, addedSugarG:6 },
+  { id:"l4", name:"Chicken Quinoa Bowl", partnerName:"Fit Fuel", slot:"lunch", dietTags:["non_veg"], priceInr:269, bundlePriceInr:239, calories:540, proteinG:44, carbsG:48, fatG:14, fiberG:8, addedSugarG:3 },
+  { id:"l5", name:"Paneer Bhurji + Millet Roti", partnerName:"Millet Kitchen", slot:"lunch", dietTags:["veg","jain"], priceInr:219, bundlePriceInr:189, calories:500, proteinG:30, carbsG:46, fatG:18, fiberG:9, addedSugarG:4 },
+  { id:"d1", name:"Palak Paneer + Millet Roti", partnerName:"Millet Kitchen", slot:"dinner", dietTags:["veg","jain"], priceInr:229, bundlePriceInr:199, calories:470, proteinG:28, carbsG:40, fatG:20, fiberG:9, addedSugarG:4 },
+  { id:"d2", name:"High-Protein Khichdi Bowl", partnerName:"Home Bowl Co", slot:"dinner", dietTags:["veg"], priceInr:199, bundlePriceInr:175, calories:440, proteinG:26, carbsG:54, fatG:10, fiberG:10, addedSugarG:2 },
+  { id:"d3", name:"Grilled Fish + Sautéed Veg", partnerName:"Protein House", slot:"dinner", dietTags:["non_veg"], priceInr:289, bundlePriceInr:259, calories:420, proteinG:42, carbsG:22, fatG:16, fiberG:6, addedSugarG:2 },
+  { id:"d4", name:"Tofu Tikka + Salad Bowl", partnerName:"Wok This Way", slot:"dinner", dietTags:["veg"], priceInr:239, bundlePriceInr:209, calories:380, proteinG:30, carbsG:28, fatG:16, fiberG:8, addedSugarG:5 },
+  { id:"p1", name:"High-Protein Dark Choco Mousse", partnerName:"Sweet Fit", slot:"late_night_pleasures", dietTags:["veg"], priceInr:149, bundlePriceInr:119, calories:210, proteinG:18, carbsG:22, fatG:6, fiberG:4, addedSugarG:8 },
+  { id:"p2", name:"Greek Yogurt Berry Cup", partnerName:"Sweet Fit", slot:"late_night_pleasures", dietTags:["veg"], priceInr:129, bundlePriceInr:105, calories:180, proteinG:16, carbsG:20, fatG:3, fiberG:3, addedSugarG:10 },
+  { id:"p3", name:"Roasted Masala Makhana Tin", partnerName:"Crunch Lab", slot:"late_night_pleasures", dietTags:["veg","jain"], priceInr:99, bundlePriceInr:79, calories:140, proteinG:6, carbsG:18, fatG:5, fiberG:3, addedSugarG:1 },
+  { id:"p4", name:"Protein Brownie Bite", partnerName:"Sweet Fit", slot:"late_night_pleasures", dietTags:["veg","egg"], priceInr:139, bundlePriceInr:110, calories:200, proteinG:14, carbsG:22, fatG:7, fiberG:4, addedSugarG:9 },
+  { id:"f1", name:"Skyr Cup (Plain)", partnerName:"Instamart", slot:"instamart_fallback", dietTags:["veg"], priceInr:119, bundlePriceInr:119, calories:150, proteinG:20, carbsG:12, fatG:2, fiberG:0, addedSugarG:4 },
+  { id:"f2", name:"Roasted Soy Nuts Pack", partnerName:"Instamart", slot:"instamart_fallback", dietTags:["veg"], priceInr:89, bundlePriceInr:89, calories:170, proteinG:14, carbsG:10, fatG:8, fiberG:5, addedSugarG:1 },
+  { id:"f3", name:"Protein Bar (Low Sugar)", partnerName:"Instamart", slot:"instamart_fallback", dietTags:["veg"], priceInr:129, bundlePriceInr:129, calories:190, proteinG:15, carbsG:18, fatG:7, fiberG:6, addedSugarG:6 },
+];
+
+const HUBS = [
+  { id:"hub_b", name:"Hostel Block B Gate", area:"Campus North", batchFillPct:72, feeSavingsInr:24 },
+  { id:"hub_lib", name:"Main Library Plaza", area:"Campus Centre", batchFillPct:66, feeSavingsInr:22 },
+  { id:"hub_tech", name:"Tech Park Tower A Lobby", area:"Cyber Corridor", batchFillPct:78, feeSavingsInr:28 },
+  { id:"hub_metro", name:"Metro Exit Hub", area:"Station East", batchFillPct:58, feeSavingsInr:20 },
+];
+
+const TIME_OPTIONS = (() => {
+  const list = [];
+  for (let mins = 7 * 60 + 30; mins <= 23 * 60 + 45; mins += 15) {
+    const h24 = Math.floor(mins / 60);
+    const m = mins % 60;
+    const val = `${String(h24).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    const period = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    list.push({ value: val, label: `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}` });
+  }
+  return list;
+})();
+
+const DEFAULT_PROFILE_FORM = {
+  name: "", age: 22, sex: "male", heightCm: 172, weightKg: 65,
+  activityLevel: "light", goal: "recomp", paceKgPerWeek: 0, dietPref: "veg", dailyBudgetInr: 300, hubId: "hub_b",
+};
+
+const STORAGE_KEY = "dietright_checkout_sched_v1";
+let state = { profiles: [], activeProfileId: null, activeTab: "today", editingProfileId: null };
+
+function $(sel, root = document) { return root.querySelector(sel); }
+function $all(sel, root = document) { return [...root.querySelectorAll(sel)]; }
+function formatINR(n) { return "₹" + Math.round(n).toLocaleString("en-IN"); }
+function timeLabel(val) { return (TIME_OPTIONS.find((t) => t.value === val)?.label || val) + " (±5m)"; }
+function activeProfile() { return state.profiles.find((p) => p.id === state.activeProfileId) || null; }
+function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = { ...state, ...JSON.parse(raw) };
+  } catch (e) {}
+}
+
+function showToast(msg) {
+  let el = $("#drToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "drToast";
+    el.className = "fixed bottom-16 left-1/2 -translate-x-1/2 z-[60] pointer-events-none";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="bg-neutral-900 text-white text-[11px] font-medium px-3.5 py-2 rounded-full shadow-lg">${msg}</div>`;
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { el.innerHTML = ""; }, 2400);
+}
+
+function getLineQty(profile, itemId, lockedWithDinner = false) {
+  const line = profile.cart.find((l) => l.itemId === itemId && !!l.lockedWithDinner === !!lockedWithDinner);
+  return line ? line.qty : 0;
+}
+
+function setCartQty(itemId, lockedWithDinner, nextQty) {
+  const p = activeProfile();
+  if (!p) return;
+  const idx = p.cart.findIndex((l) => l.itemId === itemId && !!l.lockedWithDinner === !!lockedWithDinner);
+  if (nextQty <= 0) {
+    if (idx >= 0) p.cart.splice(idx, 1);
+  } else if (idx >= 0) {
+    p.cart[idx].qty = Math.min(20, nextQty);
+  } else {
+    p.cart.push({ itemId, qty: Math.min(20, nextQty), lockedWithDinner: !!lockedWithDinner });
+  }
+  p.checkoutOrder = null;
+  saveState();
+  refreshChrome();
+  if (!$("#cartSheet").classList.contains("hidden")) renderCart();
+  if (state.activeTab === "today" || state.activeTab === "guilt") renderContent();
+}
+
+function cartTotals(p) {
+  let calories = 0, protein = 0, carbs = 0, fat = 0, fiber = 0, sugar = 0, totalSpend = 0, savings = 0;
+  for (const line of p.cart) {
+    const item = CATALOG.find((i) => i.id === line.itemId);
+    if (!item) continue;
+    calories += item.calories * line.qty;
+    protein += item.proteinG * line.qty;
+    carbs += item.carbsG * line.qty;
+    fat += item.fatG * line.qty;
+    fiber += item.fiberG * line.qty;
+    sugar += item.addedSugarG * line.qty;
+    const price = line.lockedWithDinner ? item.bundlePriceInr : item.priceInr;
+    totalSpend += price * line.qty;
+    savings += (item.priceInr - price) * line.qty;
+  }
+  const hub = HUBS.find((h) => h.id === p.input.hubId);
+  if (hub && p.cart.length > 0) savings += hub.feeSavingsInr;
+  return { calories, protein, carbs, fat, fiber, sugar, totalSpend, savings };
+}
+
+function refreshChrome() {
+  const p = activeProfile();
+  if (!p) {
+    $("#bottomSpend").innerHTML = `₹0 <span class="text-neutral-400 font-normal text-[10px]">/ ₹0</span>`;
+    $("#cartCount").textContent = "0";
+    $("#headerDropBadge").textContent = "No profile";
+    return;
+  }
+  const t = cartTotals(p);
+  $("#bottomSpend").innerHTML = `${formatINR(t.totalSpend)} <span class="text-neutral-400 font-normal text-[10px]">/ ${formatINR(p.input.dailyBudgetInr)}</span>`;
+  $("#cartCount").textContent = p.cart.reduce((s, l) => s + l.qty, 0);
+  $("#headerDropBadge").textContent = timeLabel(p.deliveryTime);
+}
+
+function renderSubnav() {
+  $all("#subnav button").forEach((btn) => {
+    btn.className = btn.dataset.tab === state.activeTab
+      ? "flex-1 px-3 py-2 whitespace-nowrap text-swiggy-orange border-b-2 border-swiggy-orange font-bold"
+      : "flex-1 px-3 py-2 whitespace-nowrap text-neutral-500";
+  });
+}
+
+function renderContent() {
+  renderSubnav();
+  const c = $("#content");
+  const p = activeProfile();
+  if (!p) {
+    c.innerHTML = `
+      <div class="p-6 text-center space-y-4">
+        <div class="text-4xl">🍊</div>
+        <div class="font-bold text-lg">Welcome to DietRight</div>
+        <div class="text-xs text-neutral-500">Create user profiles with your own names, targets, and diet preferences. Pick your hub & time at checkout.</div>
+        <button id="newProfileBtn" class="bg-swiggy-orange text-white px-5 py-2.5 rounded-full font-bold text-sm">+ Create User Profile</button>
+      </div>`;
+    return;
+  }
+  c.innerHTML = state.activeTab === "today" ? renderToday(p) : renderGuilt(p);
+  bindContentEvents(p);
+}
+
+function renderProfileBar(active) {
+  return `
+    <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-bold text-neutral-500 uppercase">Profiles (${state.profiles.length})</span>
+        <div class="flex gap-1.5">
+          ${active ? `<button id="editProfileBtn" class="text-[10px] bg-white border border-neutral-300 px-2.5 py-1 rounded-full font-bold text-neutral-700">Edit</button>` : ""}
+          <button id="newProfileBtn" class="text-[10px] bg-swiggy-orange text-white px-2.5 py-1 rounded-full font-bold">+ New Profile</button>
+        </div>
+      </div>
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        ${state.profiles.map((p) => {
+          const isAct = active && p.id === active.id;
+          return `<button data-switch-profile="${p.id}" class="switch-profile-btn flex-shrink-0 px-3 py-1 rounded-full text-[11px] font-bold border ${isAct ? "bg-swiggy-deep text-white border-swiggy-deep" : "bg-white text-neutral-700 border-neutral-300"}">${p.input.name}</button>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function renderToday(p) {
+  const t = p.targets;
+  const input = p.input;
+  const totals = cartTotals(p);
+  const hub = HUBS.find((h) => h.id === input.hubId) || HUBS[0];
+  const bar = (label, val, target, unit, color) => {
+    const pct = Math.min(100, Math.round((val / Math.max(1, target)) * 100));
+    const over = val > target;
+    return `
+      <div class="mb-2">
+        <div class="flex justify-between text-[10px] mb-0.5">
+          <span class="text-neutral-600">${label}</span>
+          <span class="${over ? "text-swiggy-red font-bold" : "text-neutral-700"}">${val}${unit} / ${target}${unit}</span>
+        </div>
+        <div class="h-1.5 bg-neutral-200 rounded-full overflow-hidden">
+          <div class="h-full ${over ? "bg-swiggy-red" : color}" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+  };
+
+  return `
+    <div class="p-4 space-y-4">
+      ${renderProfileBar(p)}
+
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] text-neutral-500">${hub.name} · ${timeLabel(p.deliveryTime)} · Save ₹${hub.feeSavingsInr} at checkout</div>
+          <div class="font-bold text-base">${input.name}</div>
+        </div>
+        ${state.profiles.length > 1 ? `<button id="deleteProfileBtn" class="text-[10px] text-red-600 hover:underline font-medium">Delete</button>` : ""}
+      </div>
+
+      <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+        <span class="text-[10px] font-bold text-neutral-600">Diet preference</span>
+        <div class="flex gap-1 flex-wrap justify-end">
+          ${Object.entries(DIET_LABELS).map(([k, v]) => `
+            <button data-diet="${k}" class="quick-diet-btn px-2.5 py-1 rounded-full text-[10px] font-bold border ${input.dietPref === k ? "bg-swiggy-deep text-white border-swiggy-deep" : "bg-white text-neutral-600 border-neutral-300"}">${v}</button>
+          `).join("")}
+        </div>
+      </div>
+
+      ${t.clamped ? `<div class="bg-red-50 border border-red-200 text-swiggy-red text-[11px] p-2.5 rounded-lg">⚠ ${t.clampMessage}</div>` : ""}
+
+      <div class="bg-gradient-to-br from-swiggy-cream to-orange-50 border border-orange-100 rounded-2xl p-4">
+        <div class="flex items-end justify-between mb-3">
+          <div>
+            <div class="text-[10px] text-neutral-500">Daily Target</div>
+            <div class="text-2xl font-black text-swiggy-orange">${t.calories} <span class="text-sm text-neutral-500 font-medium">kcal</span></div>
+          </div>
+          <div class="text-right text-[10px] text-neutral-500">
+            <div>BMR ${t.bmr}</div>
+            <div>TDEE ${t.tdee}</div>
+          </div>
+        </div>
+        ${bar("Calories", totals.calories, t.calories, " kcal", "bg-swiggy-orange")}
+        ${bar("Protein", totals.protein, t.proteinG, "g", "bg-green-500")}
+        ${bar("Carbs", totals.carbs, t.carbsG, "g", "bg-blue-500")}
+        ${bar("Fat", totals.fat, t.fatG, "g", "bg-yellow-500")}
+        ${bar("Fiber", totals.fiber, t.fiberG, "g", "bg-emerald-500")}
+      </div>
+
+      <div class="bg-white border border-orange-200 rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-1">
+          <div class="text-[11px] font-bold text-swiggy-deep">🚦 Sugar Guardrail</div>
+          <div class="text-[10px] ${totals.sugar > t.dailySugarCapG ? "text-swiggy-red font-bold" : "text-neutral-600"}">${totals.sugar}g / ${t.dailySugarCapG}g cap</div>
+        </div>
+        <div class="h-2 bg-neutral-200 rounded-full overflow-hidden">
+          <div class="h-full ${totals.sugar > t.dailySugarCapG ? "bg-swiggy-red" : "bg-swiggy-green"}" style="width:${Math.min(100, (totals.sugar / t.dailySugarCapG) * 100)}%"></div>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="font-bold text-sm">Meals for ${input.name} (${DIET_LABELS[input.dietPref]})</div>
+        ${["breakfast", "lunch", "dinner"].flatMap((slot) =>
+          CATALOG.filter((i) => i.slot === slot && isItemCompatible(i, input.dietPref))
+            .map((i) => ({ ...i, fit: fitScore(i, t, input.dailyBudgetInr) }))
+            .sort((a, b) => b.fit.score - a.fit.score)
+            .slice(0, 2)
+        ).map((item) => renderItemCard(p, item, false)).join("")}
+      </div>
+    </div>`;
+}
+
+function renderGuilt(p) {
+  const input = p.input;
+  const targets = p.targets;
+  const items = p.instantFallback
+    ? CATALOG.filter((i) => i.slot === "instamart_fallback")
+    : CATALOG.filter((i) => i.slot === "late_night_pleasures");
+
+  return `
+    <div class="p-4 space-y-4">
+      ${renderProfileBar(p)}
+      <div>
+        <div class="font-bold text-base">Guilt-Free Pleasures</div>
+        <div class="text-[11px] text-neutral-500">Bundle with dinner or switch to 24×7 fallback. Set hub drop time at checkout.</div>
+      </div>
+      <label class="flex items-center justify-between bg-swiggy-cream border border-orange-200 rounded-xl p-3">
+        <div>
+          <div class="text-[11px] font-bold">Lock with Dinner</div>
+          <div class="text-[10px] text-neutral-500">Bundle with dinner for ~18% off</div>
+        </div>
+        <input type="checkbox" id="lockWithDinnerToggle" ${p.lockWithDinner ? "checked" : ""} class="w-4 h-4 accent-swiggy-orange">
+      </label>
+      <label class="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl p-3">
+        <div>
+          <div class="text-[11px] font-bold text-blue-900">Instant Fallback (24×7)</div>
+          <div class="text-[10px] text-blue-700">Show open Instamart options instead of scheduled treats</div>
+        </div>
+        <input type="checkbox" id="instantFallbackToggle" ${p.instantFallback ? "checked" : ""} class="w-4 h-4 accent-blue-600">
+      </label>
+      <div class="space-y-2">
+        ${items.map((i) => renderItemCard(p, { ...i, fit: fitScore(i, targets, input.dailyBudgetInr) }, !p.instantFallback && p.lockWithDinner)).join("")}
+      </div>
+    </div>`;
+}
+
+function renderItemCard(p, item, lockedWithDinner) {
+  const price = lockedWithDinner ? item.bundlePriceInr : item.priceInr;
+  const qty = getLineQty(p, item.id, lockedWithDinner);
+  const ok = isItemCompatible(item, p.input.dietPref);
+  return `
+    <div class="bg-white border ${ok ? "border-neutral-200" : "border-amber-300 bg-amber-50/40"} rounded-xl p-3 flex items-start gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="font-bold text-sm truncate">${item.name}</div>
+        <div class="text-[10px] text-neutral-500">${item.partnerName} · ${item.dietTags.map((d) => DIET_LABELS[d]).join("/")}</div>
+        <div class="text-[10px] text-neutral-600 mt-0.5">${item.fit.reason}</div>
+      </div>
+      <div class="text-right flex-shrink-0">
+        <div class="font-bold text-sm">${formatINR(price)}</div>
+        ${qty > 0 ? `
+          <div class="mt-1 inline-flex items-center gap-1 bg-swiggy-orange text-white rounded-full px-1.5 py-0.5">
+            <button data-remove="${item.id}" data-locked="${lockedWithDinner ? "1" : "0"}" class="remove-btn w-4 h-4 font-black leading-none">−</button>
+            <span class="text-[10px] font-bold px-0.5">${qty}</span>
+            <button data-add="${item.id}" data-locked="${lockedWithDinner ? "1" : "0"}" class="add-btn w-4 h-4 font-black leading-none">+</button>
+          </div>` : `
+          <button data-add="${item.id}" data-locked="${lockedWithDinner ? "1" : "0"}" class="add-btn mt-1 text-[10px] bg-swiggy-orange text-white px-2.5 py-1 rounded-full font-bold">+ Add</button>`}
+      </div>
+    </div>`;
+}
+
+function renderCheckoutPass(order) {
+  return `
+    <div class="bg-green-50 border-2 border-green-400 rounded-2xl p-4">
+      <div class="font-bold text-sm text-green-800">✓ Hub Drop Confirmed · ${order.orderId}</div>
+      <div class="text-[11px] text-neutral-700 mt-1">${order.profileName} · ${order.hubName} · <b>${order.etaLabel}</b> · Total <b>${formatINR(order.totalInr)}</b></div>
+      <div class="text-lg font-black tracking-widest mt-2">OTP: ${order.pickupOtp}</div>
+    </div>`;
+}
+
+function renderCart() {
+  const body = $("#cartBody");
+  const p = activeProfile();
+  if (!p || !p.cart.length) {
+    body.innerHTML = `<div class="text-center text-sm text-neutral-500 py-8">Your cart is empty.</div>`;
+    return;
+  }
+  const totals = cartTotals(p);
+  const t = p.targets;
+  const hub = HUBS.find((h) => h.id === p.input.hubId) || HUBS[0];
+  const mismatches = p.cart.filter((l) => {
+    const item = CATALOG.find((i) => i.id === l.itemId);
+    return item && !isItemCompatible(item, p.input.dietPref);
+  });
+
+  body.innerHTML = `
+    <div class="text-[10px] text-neutral-500 font-bold">Profile: ${p.input.name}</div>
+    ${mismatches.length ? `
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 flex items-center justify-between gap-2">
+        <div class="text-[10px] text-amber-900"><b>${mismatches.length}</b> item(s) don't match <b>${DIET_LABELS[p.input.dietPref]}</b>.</div>
+        <button id="removeIncompatibleBtn" class="text-[10px] bg-amber-600 text-white px-2.5 py-1 rounded-full font-bold">Remove</button>
+      </div>` : ""}
+
+    <div class="space-y-2">
+      ${p.cart.map((line) => {
+        const item = CATALOG.find((i) => i.id === line.itemId);
+        if (!item) return "";
+        const price = line.lockedWithDinner ? item.bundlePriceInr : item.priceInr;
+        return `
+          <div class="flex items-center gap-2 bg-neutral-50 rounded-lg p-2">
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-bold truncate">${item.name}</div>
+              <div class="text-[10px] text-neutral-500">${line.qty} × ${formatINR(price)}${line.lockedWithDinner ? " · bundled" : ""}</div>
+            </div>
+            <button data-remove="${item.id}" data-locked="${line.lockedWithDinner ? "1" : "0"}" class="remove-btn w-6 h-6 rounded-full bg-white border border-neutral-300 font-bold">−</button>
+            <span class="text-xs font-bold w-5 text-center">${line.qty}</span>
+            <button data-add="${item.id}" data-locked="${line.lockedWithDinner ? "1" : "0"}" class="add-btn w-6 h-6 rounded-full bg-swiggy-orange text-white font-bold">+</button>
+          </div>`;
+      }).join("")}
+    </div>
+
+    <!-- Scheduling inside Checkout -->
+    <div class="bg-swiggy-cream border border-orange-200 rounded-xl p-3 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold text-swiggy-deep">Hub & Delivery Time</span>
+        <span class="text-[10px] text-green-700 font-bold">Batch fill ${hub.batchFillPct}% · Save ₹${hub.feeSavingsInr}</span>
+      </div>
+      <select id="cartHubSelect" class="w-full bg-white border border-neutral-300 rounded-lg px-3 py-2 text-sm font-medium">
+        ${HUBS.map((h) => `<option value="${h.id}" ${h.id === p.input.hubId ? "selected" : ""}>${h.name} (${h.area})</option>`).join("")}
+      </select>
+      <select id="cartTimeSelect" class="w-full bg-white border border-neutral-300 rounded-lg px-3 py-2 text-sm font-medium">
+        ${TIME_OPTIONS.map((opt) => `<option value="${opt.value}" ${opt.value === p.deliveryTime ? "selected" : ""}>${opt.label}</option>`).join("")}
+      </select>
+      <div class="text-[10px] text-neutral-500">Hub handoff window: ±5 minutes around your selected time.</div>
+    </div>
+
+    <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-3 space-y-1 text-[11px]">
+      <div class="font-bold">Projected Totals</div>
+      <div class="flex justify-between"><span>Calories</span><span>${totals.calories} / ${t.calories} kcal</span></div>
+      <div class="flex justify-between"><span>Protein</span><span>${totals.protein} / ${t.proteinG} g</span></div>
+      <div class="flex justify-between"><span>Sugar Cap</span><span>${totals.sugar} / ${t.dailySugarCapG} g</span></div>
+      <div class="flex justify-between font-bold pt-1"><span>Total Spend</span><span>${formatINR(totals.totalSpend)}</span></div>
+    </div>
+
+    <button id="confirmCheckoutBtn" class="w-full bg-swiggy-orange text-white py-3 rounded-full font-bold text-sm">Confirm Hub Drop</button>
+    ${p.checkoutOrder ? renderCheckoutPass(p.checkoutOrder) : ""}
+  `;
+}
+
+function confirmCheckout() {
+  const p = activeProfile();
+  if (!p || !p.cart.length) return;
+  const hub = HUBS.find((h) => h.id === p.input.hubId) || HUBS[0];
+  const totals = cartTotals(p);
+  p.checkoutOrder = {
+    orderId: "DR-" + String(Math.floor(10000 + Math.random() * 89999)),
+    profileName: p.input.name,
+    hubName: hub.name,
+    etaLabel: timeLabel(p.deliveryTime),
+    totalInr: totals.totalSpend,
+    pickupOtp: String(Math.floor(1000 + Math.random() * 9000)),
+  };
+  saveState();
+  renderCart();
+}
+
+function openProfileModal(editId = null) {
+  state.editingProfileId = editId;
+  const existing = editId ? state.profiles.find((p) => p.id === editId) : null;
+  const draft = existing ? existing.input : DEFAULT_PROFILE_FORM;
+  $("#pmTitle").textContent = existing ? `Edit ${existing.input.name}` : "Create User Profile";
+  $("#profileModal").classList.remove("hidden");
+
+  $("#pmBody").innerHTML = `
+    <label class="block text-[11px] font-bold">Profile name
+      <input id="pm_name" type="text" placeholder="e.g., Kiruba, Roommate Ananya, Mom" value="${draft.name || ""}" class="mt-1 w-full border rounded-lg px-3 py-2 text-sm">
+    </label>
+    <div class="grid grid-cols-2 gap-2 text-[11px]">
+      <label class="block">Age<input id="pm_age" type="number" value="${draft.age}" class="mt-1 w-full border rounded px-2 py-1 text-sm"></label>
+      <label class="block">Sex<select id="pm_sex" class="mt-1 w-full border rounded px-2 py-1 text-sm"><option value="male" ${draft.sex==="male"?"selected":""}>Male</option><option value="female" ${draft.sex==="female"?"selected":""}>Female</option></select></label>
+      <label class="block">Height (cm)<input id="pm_height" type="number" value="${draft.heightCm}" class="mt-1 w-full border rounded px-2 py-1 text-sm"></label>
+      <label class="block">Weight (kg)<input id="pm_weight" type="number" value="${draft.weightKg}" class="mt-1 w-full border rounded px-2 py-1 text-sm"></label>
+      <label class="block">Activity<select id="pm_activity" class="mt-1 w-full border rounded px-2 py-1 text-sm">${["sedentary","light","moderate","active"].map((a)=>`<option value="${a}" ${draft.activityLevel===a?"selected":""}>${a}</option>`).join("")}</select></label>
+      <label class="block">Goal<select id="pm_goal" class="mt-1 w-full border rounded px-2 py-1 text-sm">${["fat_loss","maintenance","recomp","lean_bulk"].map((g)=>`<option value="${g}" ${draft.goal===g?"selected":""}>${g.replace("_"," ")}</option>`).join("")}</select></label>
+      <label class="block">Pace (kg/wk)<input id="pm_pace" type="number" step="0.05" value="${draft.paceKgPerWeek}" class="mt-1 w-full border rounded px-2 py-1 text-sm"></label>
+      <label class="block">Diet<select id="pm_diet" class="mt-1 w-full border rounded px-2 py-1 text-sm">${Object.entries(DIET_LABELS).map(([k,v])=>`<option value="${k}" ${draft.dietPref===k?"selected":""}>${v}</option>`).join("")}</select></label>
+      <label class="block">Budget (₹)<input id="pm_budget" type="number" value="${draft.dailyBudgetInr}" class="mt-1 w-full border rounded px-2 py-1 text-sm"></label>
+      <label class="block">Default Hub<select id="pm_hub" class="mt-1 w-full border rounded px-2 py-1 text-sm">${HUBS.map((h)=>`<option value="${h.id}" ${draft.hubId===h.id?"selected":""}>${h.name}</option>`).join("")}</select></label>
+    </div>
+    <div class="flex gap-2 pt-2">
+      <button id="pm_cancel" class="flex-1 bg-neutral-100 py-2 rounded-full text-sm font-bold">Cancel</button>
+      <button id="pm_save" class="flex-1 bg-swiggy-orange text-white py-2 rounded-full text-sm font-bold">Save Profile</button>
+    </div>`;
+
+  $("#pm_cancel").addEventListener("click", closeProfileModal);
+  $("#pm_save").addEventListener("click", () => {
+    const rawName = ($("#pm_name").value || "").trim() || `Profile ${state.profiles.length + 1}`;
+    const input = {
+      name: rawName,
+      age: Number($("#pm_age").value) || 22,
+      sex: $("#pm_sex").value,
+      heightCm: Number($("#pm_height").value) || 170,
+      weightKg: Number($("#pm_weight").value) || 65,
+      activityLevel: $("#pm_activity").value,
+      goal: $("#pm_goal").value,
+      paceKgPerWeek: clampPace(Number($("#pm_pace").value) || 0),
+      dietPref: $("#pm_diet").value,
+      dailyBudgetInr: Number($("#pm_budget").value) || 300,
+      hubId: $("#pm_hub").value,
+    };
+    const targets = computeTargets(input);
+
+    if (existing) {
+      const dietChanged = existing.input.dietPref !== input.dietPref;
+      existing.input = input;
+      existing.targets = targets;
+      existing.checkoutOrder = null;
+      state.activeProfileId = existing.id;
+      if (dietChanged) showToast(`Updated ${input.name}'s diet to ${DIET_LABELS[input.dietPref]}`);
+    } else {
+      const created = { id: uid(), input, targets, cart: [], deliveryTime: "20:30", lockWithDinner: false, instantFallback: false, checkoutOrder: null };
+      state.profiles.push(created);
+      state.activeProfileId = created.id;
+      showToast(`Created profile: ${input.name}`);
+    }
+    saveState();
+    closeProfileModal();
+    refreshChrome();
+    renderContent();
+    if (!$("#cartSheet").classList.contains("hidden")) renderCart();
+  });
+}
+
+function closeProfileModal() {
+  state.editingProfileId = null;
+  $("#profileModal").classList.add("hidden");
+}
+
+function bindContentEvents(p) {
+  $all(".switch-profile-btn").forEach((b) => b.addEventListener("click", () => {
+    state.activeProfileId = b.dataset.switchProfile;
+    saveState();
+    refreshChrome();
+    renderContent();
+    if (!$("#cartSheet").classList.contains("hidden")) renderCart();
+  }));
+  $all(".quick-diet-btn").forEach((b) => b.addEventListener("click", () => {
+    p.input.dietPref = b.dataset.diet;
+    p.checkoutOrder = null;
+    saveState();
+    renderContent();
+    if (!$("#cartSheet").classList.contains("hidden")) renderCart();
+    showToast(`${p.input.name}: diet → ${DIET_LABELS[p.input.dietPref]}`);
+  }));
+  $("#lockWithDinnerToggle")?.addEventListener("change", (e) => { p.lockWithDinner = e.target.checked; saveState(); renderContent(); });
+  $("#instantFallbackToggle")?.addEventListener("change", (e) => { p.instantFallback = e.target.checked; saveState(); renderContent(); });
+}
+
+function wireGlobal() {
+  $all("#subnav button").forEach((b) => b.addEventListener("click", () => { state.activeTab = b.dataset.tab; saveState(); renderContent(); }));
+  $("#openCartBtn").addEventListener("click", () => { $("#cartSheet").classList.remove("hidden"); renderCart(); });
+  $all("[data-close]").forEach((el) => el.addEventListener("click", () => {
+    if (el.dataset.close === "cart") $("#cartSheet").classList.add("hidden");
+    if (el.dataset.close === "profile") closeProfileModal();
+  }));
+
+  document.addEventListener("change", (e) => {
+    const p = activeProfile();
+    if (!p) return;
+    if (e.target.id === "cartTimeSelect") {
+      p.deliveryTime = e.target.value;
+      p.checkoutOrder = null;
+      saveState();
+      refreshChrome();
+    }
+    if (e.target.id === "cartHubSelect") {
+      p.input.hubId = e.target.value;
+      p.checkoutOrder = null;
+      saveState();
+      renderContent();
+      renderCart();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.id === "newProfileBtn") return openProfileModal(null);
+    if (btn.id === "editProfileBtn") {
+      const p = activeProfile();
+      if (p) openProfileModal(p.id);
+      return;
+    }
+    if (btn.id === "deleteProfileBtn") {
+      if (state.profiles.length <= 1) return;
+      state.profiles = state.profiles.filter((x) => x.id !== state.activeProfileId);
+      state.activeProfileId = state.profiles[0]?.id || null;
+      saveState();
+      refreshChrome();
+      renderContent();
+      showToast("Profile deleted");
+      return;
+    }
+    if (btn.id === "confirmCheckoutBtn") return confirmCheckout();
+    if (btn.id === "removeIncompatibleBtn") {
+      const p = activeProfile();
+      if (!p) return;
+      p.cart = p.cart.filter((l) => {
+        const item = CATALOG.find((i) => i.id === l.itemId);
+        return item && isItemCompatible(item, p.input.dietPref);
+      });
+      p.checkoutOrder = null;
+      saveState();
+      refreshChrome();
+      renderCart();
+      renderContent();
+      showToast("Removed incompatible items");
+      return;
+    }
+    if (btn.classList.contains("add-btn")) {
+      const p = activeProfile();
+      if (!p) return;
+      setCartQty(btn.dataset.add, btn.dataset.locked === "1", getLineQty(p, btn.dataset.add, btn.dataset.locked === "1") + 1);
+    }
+    if (btn.classList.contains("remove-btn")) {
+      const p = activeProfile();
+      if (!p) return;
+      setCartQty(btn.dataset.remove, btn.dataset.locked === "1", getLineQty(p, btn.dataset.remove, btn.dataset.locked === "1") - 1);
+    }
+  });
+}
+
+loadState();
+wireGlobal();
+refreshChrome();
+renderContent();
+if (!state.profiles.length) setTimeout(() => openProfileModal(null), 100);
+</script>
+</body>
+</html>
